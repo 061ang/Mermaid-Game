@@ -1,0 +1,1807 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Mermaid Ocean Adventure</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #b8e4f0; font-family: 'Fredoka', system-ui, sans-serif; }
+  #game { position: fixed; inset: 0; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+
+  /* Overlays */
+  .screen { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; padding: 24px; z-index: 10; }
+  .screen.active { display: flex; }
+  .screen.transparent { background: transparent; pointer-events: none; }
+  .screen.transparent .ui-bar, .screen.transparent .animal-pick-card, .screen.transparent button { pointer-events: auto; }
+
+  /* Menu */
+  #menuScreen {
+    background:
+      radial-gradient(ellipse at 30% 20%, rgba(255,255,255,0.4), transparent 60%),
+      radial-gradient(ellipse at 70% 80%, rgba(255,200,230,0.3), transparent 60%),
+      linear-gradient(180deg, #c8ecf5 0%, #a8d8ea 50%, #9ec9e0 100%);
+  }
+  .title { font-size: clamp(36px, 8vw, 72px); font-weight: 700; color: #fff; text-shadow: 0 4px 16px rgba(80,120,180,0.5), 0 2px 0 #6fb6d4; margin-bottom: 8px; letter-spacing: 1px; text-align: center; }
+  .subtitle { font-size: clamp(16px, 3vw, 24px); color: #ffffff; opacity: 0.9; margin-bottom: 48px; text-shadow: 0 2px 6px rgba(80,120,180,0.4); }
+
+  .btn-big {
+    min-width: 280px; min-height: 96px;
+    font-family: inherit; font-size: clamp(22px, 4vw, 32px); font-weight: 700;
+    border: none; border-radius: 48px;
+    background: linear-gradient(180deg, #ffd9ec 0%, #ffb6d9 100%);
+    color: #b04880;
+    box-shadow: 0 8px 0 #c98aae, 0 12px 24px rgba(180,80,140,0.3);
+    margin: 12px; padding: 16px 40px; cursor: pointer;
+    transition: transform 0.08s, box-shadow 0.08s;
+  }
+  .btn-big:active { transform: translateY(4px); box-shadow: 0 4px 0 #c98aae, 0 6px 14px rgba(180,80,140,0.3); }
+  .btn-big.aqua { background: linear-gradient(180deg, #cef4f8 0%, #9adfeb 100%); color: #2d7a8f; box-shadow: 0 8px 0 #6db8c8, 0 12px 24px rgba(80,140,180,0.3); }
+  .btn-big.aqua:active { box-shadow: 0 4px 0 #6db8c8, 0 6px 14px rgba(80,140,180,0.3); }
+  .btn-big.violet { background: linear-gradient(180deg, #e8d6ff 0%, #c9a8ff 100%); color: #6b3fa0; box-shadow: 0 8px 0 #9d7ad1, 0 12px 24px rgba(140,80,180,0.3); }
+  .btn-big.violet:active { box-shadow: 0 4px 0 #9d7ad1, 0 6px 14px rgba(140,80,180,0.3); }
+  .btn-big.disabled { opacity: 0.45; pointer-events: none; filter: grayscale(40%); }
+
+  /* Load Game screen */
+  #loadGameScreen {
+    background:
+      radial-gradient(ellipse at 30% 20%, rgba(255,255,255,0.4), transparent 60%),
+      linear-gradient(180deg, #c8ecf5 0%, #a8d8ea 50%, #9ec9e0 100%);
+  }
+
+  /* Save slots */
+  .save-slots {
+    display: flex; flex-direction: column; gap: 10px;
+    margin-bottom: 18px; align-items: center;
+    width: 100%; max-width: 360px;
+  }
+  .save-slot {
+    width: 100%;
+    background: linear-gradient(180deg, #cef4f8 0%, #9adfeb 100%);
+    color: #2d7a8f;
+    border-radius: 40px;
+    box-shadow: 0 6px 0 #6db8c8, 0 8px 16px rgba(80,140,180,0.25);
+    display: flex; align-items: stretch;
+    overflow: hidden;
+  }
+  .save-slot .load-btn {
+    flex: 1; min-height: 72px;
+    background: none; border: none;
+    color: inherit; font-family: inherit; font-size: 22px; font-weight: 700;
+    cursor: pointer;
+    padding: 12px 16px 12px 22px;
+    text-align: left;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .save-slot .load-btn:active { background: rgba(255,255,255,0.18); }
+  .save-slot .delete-btn {
+    width: 60px; min-height: 72px;
+    background: rgba(255,255,255,0.35); border: none;
+    border-left: 2px solid rgba(255,255,255,0.6);
+    font-size: 22px; font-weight: 700;
+    color: #b04880; cursor: pointer;
+  }
+  .save-slot .delete-btn:active { transform: scale(0.92); background: rgba(255,255,255,0.6); }
+
+  /* Character creator */
+  #creatorScreen {
+    background:
+      radial-gradient(ellipse at 50% 100%, rgba(255,200,230,0.35), transparent 60%),
+      linear-gradient(180deg, #d6f0f5 0%, #b8e0ec 100%);
+  }
+  .creator-step {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    grid-template-areas:
+      "title title"
+      "preview swatches"
+      "dots dots"
+      "dive dive";
+    column-gap: 40px;
+    row-gap: 14px;
+    align-items: center;
+    justify-items: center;
+    width: 100%;
+    max-width: 1000px;
+  }
+  .step-title {
+    grid-area: title;
+    font-size: clamp(24px, 5vw, 44px); font-weight: 700;
+    color: #4a6f8a; text-shadow: 0 2px 0 #fff;
+    margin-bottom: 4px; text-align: center;
+  }
+  #creatorPreview {
+    grid-area: preview;
+    width: 320px; height: 360px;
+    filter: drop-shadow(0 12px 20px rgba(80,120,180,0.25));
+  }
+  .swatches {
+    grid-area: swatches;
+    display: grid;
+    grid-template-columns: repeat(2, auto);
+    gap: 18px;
+    padding: 24px;
+    background: rgba(255,255,255,0.45);
+    border-radius: 32px;
+    box-shadow: 0 8px 22px rgba(80,120,180,0.18);
+    backdrop-filter: blur(6px);
+  }
+  .swatch {
+    width: 96px; height: 96px; border-radius: 24px;
+    border: 6px solid #fff; box-shadow: 0 6px 14px rgba(80,120,160,0.25);
+    cursor: pointer; position: relative; overflow: hidden;
+    transition: transform 0.12s;
+  }
+  .swatch:active { transform: scale(0.94); }
+  .swatch.selected { border-color: #ffd24c; box-shadow: 0 0 0 4px #ffe88a, 0 6px 14px rgba(80,120,160,0.25); }
+  .step-dots { grid-area: dots; display: flex; gap: 10px; }
+  .step-dots .dot { width: 16px; height: 16px; border-radius: 50%; background: rgba(255,255,255,0.6); }
+  .step-dots .dot.active { background: #ffb6d9; transform: scale(1.2); }
+  .step-dots .dot.done { background: #9adfeb; }
+  #diveInBtn { grid-area: dive; }
+
+  @media (max-width: 720px) {
+    .creator-step {
+      grid-template-columns: 1fr;
+      grid-template-areas:
+        "title"
+        "preview"
+        "swatches"
+        "dots"
+        "dive";
+    }
+    #creatorPreview { width: 240px; height: 280px; }
+  }
+
+  /* In-game UI */
+  #gameUI { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
+  #shellCounter {
+    position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
+    display: flex; gap: 10px; padding: 12px 18px;
+    background: rgba(255,255,255,0.55); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    border-radius: 28px; box-shadow: 0 6px 18px rgba(80,120,180,0.2);
+  }
+  .shell-dot {
+    width: 36px; height: 36px; border-radius: 50%;
+    background: rgba(255,255,255,0.7); border: 3px solid rgba(255,255,255,0.95);
+    transition: transform 0.3s, background 0.3s, box-shadow 0.3s;
+  }
+  .shell-dot.filled {
+    background: linear-gradient(180deg, #ffd9ec, #ffb6d9);
+    border-color: #fff;
+    box-shadow: 0 0 14px 4px rgba(255, 180, 220, 0.55);
+    transform: scale(1.12);
+  }
+
+  /* Animal picker screen */
+  #animalPickerScreen {
+    background: radial-gradient(ellipse at center, rgba(255,255,255,0.7), rgba(180,220,240,0.85));
+    backdrop-filter: blur(6px);
+  }
+  #animalPickerCards { display: flex; flex-wrap: wrap; justify-content: center; gap: 18px; margin-top: 24px; max-width: 96%; }
+  .animal-pick-card {
+    width: 170px; height: 210px;
+    background: linear-gradient(180deg, #fff 0%, #f3f8ff 100%);
+    border-radius: 28px; border: 6px solid #fff;
+    box-shadow: 0 10px 24px rgba(80,120,180,0.25);
+    display: flex; flex-direction: column; align-items: center; justify-content: space-around;
+    padding: 12px; cursor: pointer;
+    transition: transform 0.12s;
+  }
+  .animal-pick-card:active { transform: scale(0.96); }
+  .animal-pick-card img {
+    width: 140px; height: 140px; object-fit: contain;
+    background: #d6f0f5; border-radius: 22px; padding: 8px; flex-shrink: 0;
+  }
+  .animal-pick-card .label { font-size: 19px; font-weight: 700; color: #4a6f8a; text-align: center; }
+  #muteBtn {
+    position: absolute; top: 14px; right: 14px;
+    width: 56px; height: 56px; border-radius: 50%;
+    background: rgba(255,255,255,0.7); border: none;
+    font-size: 26px; cursor: pointer; pointer-events: auto;
+    box-shadow: 0 4px 10px rgba(80,120,180,0.2);
+  }
+  #muteBtn:active { transform: scale(0.92); }
+  #homeBtn {
+    position: absolute; top: 14px; left: 14px;
+    width: 56px; height: 56px; border-radius: 50%;
+    background: rgba(255,255,255,0.7); border: none;
+    font-size: 24px; cursor: pointer; pointer-events: auto;
+    box-shadow: 0 4px 10px rgba(80,120,180,0.2);
+  }
+  #homeBtn:active { transform: scale(0.92); }
+
+  /* Shared picker layout */
+  .reward-cards { display: flex; flex-wrap: wrap; justify-content: center; gap: 20px; margin-top: 24px; }
+
+  /* Confirm dialog */
+  .modal { position: absolute; inset: 0; background: rgba(50,80,120,0.45); display: flex; align-items: center; justify-content: center; z-index: 50; }
+  .modal-card { background: #fff; border-radius: 28px; padding: 32px; max-width: 420px; width: 90%; text-align: center; box-shadow: 0 16px 40px rgba(0,0,0,0.25); }
+  .modal-card h2 { color: #4a6f8a; margin-bottom: 16px; font-size: 26px; }
+  .modal-card p { color: #6a8aa3; margin-bottom: 24px; font-size: 18px; }
+  .modal-row { display: flex; justify-content: center; gap: 12px; }
+  .modal-row .btn-big { min-width: 130px; min-height: 70px; font-size: 22px; }
+
+  /* Splash text */
+  #splashText {
+    position: absolute; top: 30%; left: 50%; transform: translateX(-50%);
+    font-size: clamp(40px, 8vw, 80px); font-weight: 700; color: #fff;
+    text-shadow: 0 4px 16px rgba(80,120,180,0.6);
+    opacity: 0; pointer-events: none; z-index: 20;
+    transition: opacity 0.4s, transform 0.6s;
+    text-align: center; white-space: nowrap;
+  }
+  #splashText.show { opacity: 1; transform: translate(-50%, -20px); }
+</style>
+</head>
+<body>
+<div id="game">
+  <canvas id="canvas"></canvas>
+
+  <!-- Loading screen (shown first, until all sprites load) -->
+  <div id="loadingScreen" class="screen active" style="
+       background: linear-gradient(180deg,#c8ecf5 0%,#a8d8ea 50%,#9ec9e0 100%);">
+    <div class="title">Loading...</div>
+    <div style="width:240px;height:14px;background:rgba(255,255,255,0.4);border-radius:10px;overflow:hidden;margin-top:20px;">
+      <div id="loadingBar" style="width:0%;height:100%;background:linear-gradient(90deg,#ffd9ec,#9adfeb);transition:width 0.18s;"></div>
+    </div>
+    <div id="loadingPct" style="margin-top:10px;color:#fff;font-size:18px;text-shadow:0 2px 6px rgba(80,120,180,0.4);">0%</div>
+  </div>
+
+  <!-- Main Menu -->
+  <div id="menuScreen" class="screen">
+    <div class="title">Mermaid Ocean<br>Adventure</div>
+    <div class="subtitle">✨ 🌊 🐚 🌈 🐠 ✨</div>
+    <button class="btn-big" id="newGameBtn">New Game 🌊</button>
+    <button class="btn-big aqua" id="loadGameBtn">Load Game 🐚</button>
+  </div>
+
+  <!-- Load Game (save slot picker) -->
+  <div id="loadGameScreen" class="screen">
+    <div class="title" style="color:#4a6f8a; text-shadow:0 2px 0 #fff;">Load Game</div>
+    <div class="subtitle" style="color:#6a8aa3; text-shadow:none;">Pick an adventure</div>
+    <div id="saveSlots" class="save-slots"></div>
+    <button class="btn-big aqua" id="loadBackBtn" style="margin-top: 8px;">← Back</button>
+  </div>
+
+  <!-- Character Creator -->
+  <div id="creatorScreen" class="screen">
+    <div class="creator-step" style="grid-template-areas:'title' 'preview' 'dive'; grid-template-columns: 1fr;">
+      <div class="step-title" id="stepTitle">Ready to dive in?</div>
+      <canvas id="creatorPreview" width="320" height="360" style="background:transparent"></canvas>
+      <button class="btn-big violet" id="diveInBtn" style="margin-top: 18px;">Dive In! 🌊</button>
+    </div>
+  </div>
+
+  <!-- In-game UI overlay -->
+  <div id="gameUI" style="display:none;">
+    <button id="homeBtn" aria-label="Home">🏠</button>
+    <div id="shellCounter"></div>
+    <button id="muteBtn" aria-label="Mute">🔊</button>
+  </div>
+
+  <!-- Picker screen (animals or mermaid, depending on phase) -->
+  <div id="animalPickerScreen" class="screen">
+    <div class="title" id="pickerTitle" style="color:#4a6f8a; text-shadow:0 2px 0 #fff;">Pick a friend! 🐾</div>
+    <div class="reward-cards" id="animalPickerCards"></div>
+  </div>
+
+
+  <!-- Splash text -->
+  <div id="splashText"></div>
+</div>
+
+<script>
+'use strict';
+// ============================================================
+// MERMAID OCEAN ADVENTURE
+// Single-file canvas game. See spec for design.
+// ============================================================
+
+const $ = (id) => document.getElementById(id);
+const TAU = Math.PI * 2;
+
+// ---------- Save System (multi-slot, up to 5) ----------
+const SAVES_KEY = 'mermaid_ocean_saves_v1';
+const LEGACY_SAVE_KEY = 'mermaid_ocean_save_v1';
+const MAX_SAVES = 5;
+const SaveSystem = {
+  _activeId: null,
+  _readAll() {
+    try {
+      const raw = localStorage.getItem(SAVES_KEY);
+      if (!raw) return { slots: {} };
+      const data = JSON.parse(raw);
+      return (data && data.slots) ? data : { slots: {} };
+    } catch (e) { return { slots: {} }; }
+  },
+  _writeAll(data) {
+    try { localStorage.setItem(SAVES_KEY, JSON.stringify(data)); }
+    catch (e) { console.warn('save failed', e); }
+  },
+  // One-time migration of any pre-existing single-slot save.
+  migrate() {
+    const legacy = localStorage.getItem(LEGACY_SAVE_KEY);
+    if (!legacy) return;
+    const all = this._readAll();
+    if (Object.keys(all.slots).length === 0) {
+      try {
+        const data = JSON.parse(legacy);
+        const id = this.newId();
+        all.slots[id] = Object.assign({}, data, { updatedAt: Date.now() });
+        this._writeAll(all);
+      } catch (e) {}
+    }
+    localStorage.removeItem(LEGACY_SAVE_KEY);
+  },
+  list() {
+    const data = this._readAll();
+    return Object.entries(data.slots).map(([id, slot]) => ({
+      id,
+      followers: (slot.parade || []).length,
+      friendEarned: !!slot.friendEarned,
+      collectedTypes: slot.collectedTypes || [],
+      updatedAt: slot.updatedAt || 0,
+    })).sort((a, b) => b.updatedAt - a.updatedAt);
+  },
+  count() { return Object.keys(this._readAll().slots).length; },
+  canCreate() { return this.count() < MAX_SAVES; },
+  setActive(id) { this._activeId = id; },
+  getActive() { return this._activeId; },
+  newId() { return 'save_' + Date.now() + '_' + Math.floor(Math.random() * 1000); },
+  save() {
+    if (!this._activeId) this._activeId = this.newId();
+    const all = this._readAll();
+    all.slots[this._activeId] = {
+      parade: State.parade.map(p => ({ type: p.type, color: p.color })),
+      shellCount: State.shellCount,
+      collectedTypes: State.collectedTypes,
+      friendEarned: State.friendEarned,
+      muted: State.muted,
+      updatedAt: Date.now(),
+    };
+    this._writeAll(all);
+  },
+  load(id) {
+    const all = this._readAll();
+    const slot = all.slots[id];
+    if (!slot) return null;
+    this._activeId = id;
+    return slot;
+  },
+  delete(id) {
+    const all = this._readAll();
+    delete all.slots[id];
+    this._writeAll(all);
+    if (this._activeId === id) this._activeId = null;
+  },
+};
+SaveSystem.migrate();
+
+// ---------- Palette & Options ----------
+// Shell colors (visual eye-candy only — no longer mapped to animals)
+const SHELL_DEFS = [
+  { color: 'red',    hex: '#ff7a8a', label: 'Red' },
+  { color: 'orange', hex: '#ffae6b', label: 'Orange' },
+  { color: 'yellow', hex: '#ffe07a', label: 'Yellow' },
+  { color: 'green',  hex: '#9be08a', label: 'Green' },
+  { color: 'blue',   hex: '#7ec4f5', label: 'Blue' },
+  { color: 'indigo', hex: '#a99cf0', label: 'Indigo' },
+  { color: 'violet', hex: '#d490f0', label: 'Violet' },
+];
+const ANIMAL_COLORS = ['#ffb6c8','#ffd28a','#ffe9a8','#b7e9b0','#a8dbf0','#c9b6f0','#f0b6e0','#a8e9d8'];
+const ANIMAL_TYPES = ['crab','starfish','seahorse','turtle','octopus','jellyfish','anglerfish'];
+const ANIMAL_NAMES = {
+  crab: 'Crab', starfish: 'Starfish', seahorse: 'Seahorse',
+  turtle: 'Turtle', octopus: 'Octopus', jellyfish: 'Jellyfish',
+  anglerfish: 'Anglerfish',
+};
+const SHELLS_PER_REWARD = 5;
+const MAX_SHELLS = 14;
+
+// ---------- Core State ----------
+const State = {
+  phase: 'menu', // menu | creator | play | reward
+  parade: [], // {type, color, x, y, facing, t, trickT}; friendMermaid entry (if any) at index 0
+  shellCount: 0, // how many shells collected since last reward (0-4)
+  collectedTypes: [], // animal types already picked, e.g. ['crab','turtle']
+  friendEarned: false, // true once the friend mermaid has been awarded
+  shells: [], // {x, y, color, hex, bob}
+  particles: [],
+  player: { x: 0, y: 0, tx: 0, ty: 0, vx: 0, vy: 0, facing: 1, t: 0 },
+  camera: { x: 0, y: 0 },
+  bubbles: [], // ambient bubbles
+  rays: [],
+  muted: false,
+  splashTimer: 0,
+};
+
+// ---------- Canvas & Resize ----------
+const cvs = $('canvas');
+const ctx = cvs.getContext('2d');
+let W = 0, H = 0, DPR = 1;
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth; H = window.innerHeight;
+  cvs.width = Math.floor(W * DPR);
+  cvs.height = Math.floor(H * DPR);
+  cvs.style.width = W + 'px';
+  cvs.style.height = H + 'px';
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+window.addEventListener('resize', resize);
+resize();
+
+// ---------- Audio (Web Audio API SFX) ----------
+const Audio_ = {
+  ctx: null,
+  ambientNodes: null,
+  ensure() {
+    if (this.ctx) return;
+    try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
+  },
+  // simple bleep
+  bleep(freq, dur=0.18, type='sine', vol=0.18) {
+    if (State.muted) return;
+    this.ensure(); if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const o = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, t);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(vol, t+0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t+dur);
+    o.connect(g).connect(this.ctx.destination);
+    o.start(t); o.stop(t+dur+0.02);
+  },
+  glide(f1, f2, dur=0.3, vol=0.18, type='triangle') {
+    if (State.muted) return;
+    this.ensure(); if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const o = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(f1, t);
+    o.frequency.exponentialRampToValueAtTime(f2, t+dur);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(vol, t+0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t+dur);
+    o.connect(g).connect(this.ctx.destination);
+    o.start(t); o.stop(t+dur+0.02);
+  },
+  shellPop() { this.glide(420, 880, 0.25, 0.2, 'triangle'); setTimeout(()=>this.bleep(660,0.12,'sine',0.16),80); },
+  trickerLight(i) { this.bleep(523 + i*55, 0.18, 'sine', 0.16); },
+  chest() { this.glide(220, 1200, 0.6, 0.25, 'sawtooth'); setTimeout(()=>this.glide(660,1320,0.5,0.18,'triangle'),120); },
+  trick(type) {
+    const map = { crab: 330, starfish: 740, seahorse: 880, turtle: 260, octopus: 200, jellyfish: 620, anglerfish: 480 };
+    this.glide(map[type]||500, (map[type]||500)*1.5, 0.25, 0.18, 'sine');
+  },
+  pick() { this.bleep(700, 0.12, 'sine', 0.14); },
+  brush() { this.glide(800, 500, 0.3, 0.12, 'sine'); },
+  // Sweet, kid-friendly ambient music:
+  //   - Soft pad (C/G/C drone with slow LFO) for warmth.
+  //   - Celesta/music-box style melody in C major pentatonic that loops.
+  //   - All Web Audio, no external files.
+  ambient() {
+    if (State.muted || this.ambientNodes) return;
+    this.ensure(); if (!this.ctx) return;
+    const ctx = this.ctx;
+
+    // ----- Soft pad (background drone) -----
+    const padOsc1 = ctx.createOscillator(); padOsc1.type = 'sine'; padOsc1.frequency.value = 130.81; // C3
+    const padOsc2 = ctx.createOscillator(); padOsc2.type = 'sine'; padOsc2.frequency.value = 196.00; // G3
+    const padOsc3 = ctx.createOscillator(); padOsc3.type = 'sine'; padOsc3.frequency.value = 261.63; // C4
+    const padLfo  = ctx.createOscillator(); padLfo.frequency.value = 0.18;
+    const padLfoG = ctx.createGain();       padLfoG.gain.value = 5;
+    const padFilt = ctx.createBiquadFilter(); padFilt.type = 'lowpass'; padFilt.frequency.value = 900;
+    const padGain = ctx.createGain();       padGain.gain.value = 0.022;
+    padLfo.connect(padLfoG); padLfoG.connect(padOsc2.frequency);
+    padOsc1.connect(padFilt); padOsc2.connect(padFilt); padOsc3.connect(padFilt);
+    padFilt.connect(padGain); padGain.connect(ctx.destination);
+    padOsc1.start(); padOsc2.start(); padOsc3.start(); padLfo.start();
+
+    // ----- Melody scheduler -----
+    // C major pentatonic notes
+    const N = {
+      C5: 523.25, D5: 587.33, E5: 659.25, G5: 783.99, A5: 880.00,
+      C6: 1046.50, D6: 1174.66, E6: 1318.51,
+    };
+    // 32-step melody (each step = one beat). { n: freq | null (rest), d: beats }
+    const melody = [
+      { n: N.G5,  d: 1 }, { n: N.E5,  d: 1 }, { n: N.D5,  d: 1 }, { n: N.C5,  d: 1 },
+      { n: N.D5,  d: 1 }, { n: N.E5,  d: 1 }, { n: N.G5,  d: 1 }, { n: N.A5,  d: 1 },
+      { n: N.G5,  d: 1 }, { n: N.E5,  d: 1 }, { n: N.C5,  d: 1 }, { n: N.D5,  d: 1 },
+      { n: N.E5,  d: 2 }, { n: null,  d: 2 },
+      { n: N.C6,  d: 1 }, { n: N.A5,  d: 1 }, { n: N.G5,  d: 1 }, { n: N.E5,  d: 1 },
+      { n: N.G5,  d: 1 }, { n: N.A5,  d: 1 }, { n: N.C6,  d: 1 }, { n: N.A5,  d: 1 },
+      { n: N.G5,  d: 1 }, { n: N.E5,  d: 1 }, { n: N.D5,  d: 1 }, { n: N.C5,  d: 1 },
+      { n: N.D5,  d: 1 }, { n: N.E5,  d: 1 }, { n: N.C5,  d: 2 }, { n: null,  d: 2 },
+    ];
+
+    const stepDur = 0.42; // seconds per beat (gentle, ~143 BPM)
+    let nextTime = ctx.currentTime + 0.15;
+    let stepIdx = 0;
+    const self = this;
+    const scheduleAhead = () => {
+      if (!self.ambientNodes || !self.ctx) return;
+      const horizon = ctx.currentTime + 1.5; // 1.5s lookahead
+      while (nextTime < horizon) {
+        const note = melody[stepIdx % melody.length];
+        if (note.n != null) {
+          self._playMelodyNote(note.n, nextTime, note.d * stepDur * 0.92);
+        }
+        nextTime += note.d * stepDur;
+        stepIdx++;
+      }
+    };
+    scheduleAhead();
+    const schedTimer = setInterval(scheduleAhead, 220);
+
+    this.ambientNodes = {
+      pad: [padOsc1, padOsc2, padOsc3, padLfo],
+      padGain,
+      schedTimer,
+    };
+  },
+  // One celesta-ish note: sine + soft octave overtone, fast attack, exp decay.
+  _playMelodyNote(freq, when, dur) {
+    if (State.muted || !this.ctx) return;
+    const ctx = this.ctx;
+    const o1 = ctx.createOscillator(); o1.type = 'sine'; o1.frequency.value = freq;
+    const o2 = ctx.createOscillator(); o2.type = 'sine'; o2.frequency.value = freq * 2;
+    const og  = ctx.createGain(); og.gain.value = 0;
+    const o2g = ctx.createGain(); o2g.gain.value = 0.22;
+    o1.connect(og);
+    o2.connect(o2g); o2g.connect(og);
+    og.connect(ctx.destination);
+    const peak = 0.085;
+    const safeDur = Math.max(0.1, dur);
+    og.gain.setValueAtTime(0, when);
+    og.gain.linearRampToValueAtTime(peak, when + 0.012);
+    og.gain.exponentialRampToValueAtTime(0.0001, when + safeDur);
+    o1.start(when); o2.start(when);
+    o1.stop(when + safeDur + 0.05); o2.stop(when + safeDur + 0.05);
+  },
+  stopAmbient() {
+    if (!this.ambientNodes) return;
+    try {
+      if (this.ambientNodes.schedTimer) clearInterval(this.ambientNodes.schedTimer);
+      this.ambientNodes.pad.forEach(o => { try { o.stop(); } catch (e) {} });
+    } catch (e) {}
+    this.ambientNodes = null;
+  },
+};
+
+// ---------- Sprite loader ----------
+// Map of key -> filename. Loaded together; loading bar reflects total.
+const SPRITE_MANIFEST = {
+  // Mermaid poses
+  p1: 'pose_1_neutral.png',
+  p2: 'pose_2_swim_left.png',
+  p3: 'pose_3_swim_right.png',
+  p4: 'pose_4_swim_right_alt.png',
+  p5: 'pose_5_celebrate.png',
+  p6: 'pose_6_brushing.png',
+  p7: 'pose_7_idle_variant.png',
+  p8: 'pose_8_wave.png',
+  // Animals: <type>_idle / <type>_trick
+  crab_idle:       'animal_crab_idle.png',
+  crab_trick:      'animal_crab_trick.png',
+  starfish_idle:   'animal_starfish_idle.png',
+  starfish_trick:  'animal_starfish_trick.png',
+  seahorse_idle:   'animal_seahorse_idle.png',
+  seahorse_trick:  'animal_seahorse_trick.png',
+  turtle_idle:     'animal_turtle_idle.png',
+  turtle_trick:    'animal_turtle_trick.png',
+  octopus_idle:    'animal_octopus_idle.png',
+  octopus_trick:   'animal_octopus_trick.png',
+  jellyfish_idle:  'animal_jellyfish_idle.png',
+  jellyfish_trick: 'animal_jellyfish_trick.png',
+  anglerfish_idle: 'animal_anglerfish_idle.png',
+  anglerfish_trick:'animal_anglerfish_trick.png',
+};
+const Sprites = {
+  images: {},
+  ready: false,
+  load(onProgress, onDone) {
+    const keys = Object.keys(SPRITE_MANIFEST);
+    const total = keys.length;
+    let loaded = 0;
+    keys.forEach(key => {
+      const img = new Image();
+      const file = SPRITE_MANIFEST[key];
+      img.onload = () => {
+        loaded++;
+        if (onProgress) onProgress(loaded / total);
+        if (loaded === total) { this.ready = true; if (onDone) onDone(); }
+      };
+      img.onerror = () => {
+        console.warn('failed to load', file);
+        loaded++;
+        if (onProgress) onProgress(loaded / total);
+        if (loaded === total) { this.ready = true; if (onDone) onDone(); }
+      };
+      img.src = file;
+      this.images[key] = img;
+    });
+  },
+};
+
+// ---------- Mermaid animation state machine ----------
+// States: idle | swimRight | swimLeft | swimVert | celebrate | brushing | wave
+// Pose cycles (200ms per frame):
+//   idle        : [p1]                       (just bob)
+//   swimRight   : [p1, p3, p1, p4]
+//   swimLeft    : [p1, p2]                   (do NOT mirror)
+//   swimVert    : [p1, p3]                   (with slight tilt)
+//   celebrate   : [p5]                       (with scale bounce)
+//   brushing    : [p6]                       (creator hair brush)
+//   wave        : [p8]                       (600ms then return)
+const POSE_CYCLES = {
+  idle:      ['p1'],
+  swimRight: ['p1', 'p3', 'p1', 'p4'],
+  swimLeft:  ['p1', 'p2'],
+  swimVert:  ['p1', 'p3'],
+  celebrate: ['p5'],
+  brushing:  ['p6'],
+  wave:      ['p8'],
+};
+const FRAME_MS = 200;
+const MermaidAnim = {
+  state: 'idle',
+  poseTimer: 0,       // ms accumulator for frame swap
+  frameIdx: 0,
+  waveUntil: 0,       // performance.now() when wave should end
+  celebrateUntil: 0,  // when celebrate should end (0 = until cleared)
+  celebrateStart: 0,
+  brushingForced: false,
+  vertTilt: 0,        // -1 up, 1 down, 0 none
+  setIdle()      { this._set('idle'); },
+  setBrushing(on){ this.brushingForced = on; if (on) this._set('brushing'); },
+  triggerWave()  { this.waveUntil = performance.now() + 600; this._set('wave'); },
+  triggerCelebrate(durMs) {
+    this.celebrateStart = performance.now();
+    this.celebrateUntil = performance.now() + (durMs || 1800);
+    this._set('celebrate');
+  },
+  _set(s) {
+    if (this.state !== s) { this.state = s; this.poseTimer = 0; this.frameIdx = 0; }
+  },
+  // Call each frame. vx, vy may be 0 when idle.
+  update(dtMs, vx, vy) {
+    const now = performance.now();
+    // priority overrides
+    if (this.brushingForced) { this._set('brushing'); }
+    else if (now < this.celebrateUntil) { this._set('celebrate'); }
+    else if (now < this.waveUntil) { this._set('wave'); }
+    else {
+      const ax = Math.abs(vx), ay = Math.abs(vy);
+      const MOVE = 4; // px/s threshold
+      if (ax < MOVE && ay < MOVE) {
+        this._set('idle'); this.vertTilt = 0;
+      } else if (ax >= ay) {
+        if (vx > 0) this._set('swimRight'); else this._set('swimLeft');
+        this.vertTilt = 0;
+      } else {
+        this._set('swimVert');
+        this.vertTilt = (vy > 0) ? 1 : -1;
+      }
+    }
+    // frame advance
+    const cycle = POSE_CYCLES[this.state] || POSE_CYCLES.idle;
+    if (cycle.length > 1) {
+      this.poseTimer += dtMs;
+      while (this.poseTimer >= FRAME_MS) {
+        this.poseTimer -= FRAME_MS;
+        this.frameIdx = (this.frameIdx + 1) % cycle.length;
+      }
+    } else {
+      this.frameIdx = 0;
+    }
+  },
+  getPoseImage() {
+    const cycle = POSE_CYCLES[this.state] || POSE_CYCLES.idle;
+    const key = cycle[this.frameIdx % cycle.length];
+    return Sprites.images[key] || Sprites.images.p1;
+  },
+  // returns {scale, rotation} extra transforms for current state
+  getTransform() {
+    let scale = 1, rotation = 0;
+    if (this.state === 'celebrate') {
+      // quick bounce: scale up to 1.15 then back to 1.0 in ~300ms, hold
+      const t = (performance.now() - this.celebrateStart) / 300;
+      if (t < 1) {
+        // ease: half-sine bump
+        scale = 1 + 0.15 * Math.sin(t * Math.PI);
+      }
+    }
+    if (this.state === 'swimVert') {
+      // tilt up to ±10°
+      rotation = this.vertTilt * (10 * Math.PI / 180);
+    }
+    return { scale, rotation };
+  },
+};
+
+// ---------- Splash text ----------
+function showSplash(msg, dur=1400) {
+  const el = $('splashText');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(showSplash._t);
+  showSplash._t = setTimeout(() => el.classList.remove('show'), dur);
+}
+
+// ---------- Screen switching ----------
+function show(screenId) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  if (screenId) $(screenId).classList.add('active');
+  $('gameUI').style.display = (screenId === null) ? 'block' : 'none';
+}
+
+// Stubs filled in later chunks:
+function startNewGame() { /* fills in chunk 2 */ }
+function continueGame() { /* fills in chunk 2 */ }
+
+// ---------- Menu wiring ----------
+function refreshMenu() {
+  // Enable/disable the top-level buttons based on save state.
+  const ng = $('newGameBtn');
+  if (SaveSystem.canCreate()) ng.classList.remove('disabled');
+  else ng.classList.add('disabled');
+  const lg = $('loadGameBtn');
+  if (SaveSystem.count() > 0) lg.classList.remove('disabled');
+  else lg.classList.add('disabled');
+}
+function renderSaveSlots() {
+  const list = SaveSystem.list();
+  const wrap = $('saveSlots');
+  wrap.innerHTML = '';
+  if (list.length === 0) {
+    const empty = document.createElement('div');
+    empty.style.cssText = 'color:#4a6f8a; font-size:18px; opacity:0.7; padding: 20px;';
+    empty.textContent = 'No saved games yet.';
+    wrap.appendChild(empty);
+    return;
+  }
+  list.forEach(slot => {
+    const row = document.createElement('div');
+    row.className = 'save-slot';
+    const load = document.createElement('button');
+    load.className = 'load-btn';
+    const word = slot.followers === 1 ? 'follower' : 'followers';
+    load.textContent = `🐾 ${slot.followers} ${word}`;
+    load.onclick = () => {
+      Audio_.ensure(); Audio_.pick();
+      continueGame(slot.id);
+    };
+    const del = document.createElement('button');
+    del.className = 'delete-btn';
+    del.textContent = '✕';
+    del.onclick = (e) => {
+      e.stopPropagation();
+      Audio_.ensure(); Audio_.pick();
+      showConfirm('Delete this save?', `${slot.followers} ${word} will be lost.`, () => {
+        SaveSystem.delete(slot.id);
+        // Re-render the slot list; if it's now empty, drop back to the main menu.
+        if (SaveSystem.count() === 0) {
+          show('menuScreen');
+          refreshMenu();
+        } else {
+          renderSaveSlots();
+          refreshMenu();
+        }
+      });
+    };
+    row.appendChild(load);
+    row.appendChild(del);
+    wrap.appendChild(row);
+  });
+}
+$('newGameBtn').addEventListener('click', () => {
+  if ($('newGameBtn').classList.contains('disabled')) {
+    showSplash('Delete a save first 🐚', 1600);
+    return;
+  }
+  Audio_.ensure(); Audio_.pick();
+  startNewGame();
+});
+$('loadGameBtn').addEventListener('click', () => {
+  if ($('loadGameBtn').classList.contains('disabled')) {
+    showSplash('No saves yet 🐚', 1400);
+    return;
+  }
+  Audio_.ensure(); Audio_.pick();
+  renderSaveSlots();
+  show('loadGameScreen');
+});
+$('loadBackBtn').addEventListener('click', () => {
+  Audio_.ensure(); Audio_.pick();
+  show('menuScreen');
+  refreshMenu();
+});
+
+function showConfirm(title, text, onYes) {
+  const m = document.createElement('div');
+  m.className = 'modal';
+  m.innerHTML = `<div class="modal-card"><h2>${title}</h2><p>${text}</p>
+    <div class="modal-row"><button class="btn-big aqua" data-no>No</button>
+    <button class="btn-big" data-yes>Yes</button></div></div>`;
+  document.body.appendChild(m);
+  m.querySelector('[data-no]').onclick = () => { Audio_.pick(); m.remove(); };
+  m.querySelector('[data-yes]').onclick = () => { Audio_.pick(); m.remove(); onYes(); };
+}
+
+refreshMenu();
+
+// ---------- Boot: preload sprites then reveal menu ----------
+(function boot() {
+  const bar = $('loadingBar');
+  const pct = $('loadingPct');
+  Sprites.load(
+    (p) => {
+      const v = Math.round(p * 100);
+      if (bar) bar.style.width = v + '%';
+      if (pct) pct.textContent = v + '%';
+    },
+    () => {
+      // brief pause so the 100% is visible
+      setTimeout(() => {
+        $('loadingScreen').classList.remove('active');
+        $('menuScreen').classList.add('active');
+        refreshMenu();
+      }, 200);
+    }
+  );
+})();
+
+// ============================================================
+// CHUNK 2: Mermaid drawing (sprite-based) + Character Creator
+// ============================================================
+
+// Sprite-based mermaid renderer.
+//   ctx, cx, cy : draw center
+//   t           : seconds (for bob)
+//   opts        : { poseImage, height=160, scale=1, rotation=0, skipBob=false }
+// If poseImage is omitted, falls back to MermaidAnim.getPoseImage().
+const MERMAID_DISPLAY_H = 160;
+function drawMermaid(ctx, cx, cy, t, opts) {
+  opts = opts || {};
+  const img = opts.poseImage || (MermaidAnim.getPoseImage());
+  if (!img || !img.width) return;
+  const h = (opts.height || MERMAID_DISPLAY_H) * (opts.scale || 1);
+  const w = img.width * (h / img.height);
+  const bob = opts.skipBob ? 0 : Math.sin(t * Math.PI) * 4; // amplitude 4px, period 2s (omega = PI)
+  ctx.save();
+  ctx.translate(cx, cy + bob);
+  if (opts.rotation) ctx.rotate(opts.rotation);
+  ctx.drawImage(img, -w / 2, -h / 2, w, h);
+  ctx.restore();
+}
+
+function drawStar(ctx, cx, cy, r1, r2, points) {
+  ctx.beginPath();
+  for (let i = 0; i < points * 2; i++) {
+    const r = i % 2 ? r1 : r2;
+    const a = (i / (points * 2)) * TAU - Math.PI / 2;
+    const x = cx + Math.cos(a) * r;
+    const y = cy + Math.sin(a) * r;
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+  ctx.fill();
+}
+
+// ----------------- CREATOR (simplified: single screen, sprite preview) -----------------
+const Creator = {
+  prevCtx: null,
+  prevCanvas: null,
+  t: 0,
+  rafId: 0,
+  brushing: false,
+  start() {
+    this.brushing = false;
+    MermaidAnim.setBrushing(false);
+    MermaidAnim.setIdle();
+    this.prevCanvas = $('creatorPreview');
+    this.prevCtx = this.prevCanvas.getContext('2d');
+    // size for DPR — keep CSS at 320x360, draw buffer scaled
+    this.prevCanvas.width = 320 * DPR;
+    this.prevCanvas.height = 360 * DPR;
+    this.prevCtx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    $('stepTitle').textContent = 'Ready to dive in?';
+    $('diveInBtn').style.display = 'inline-block';
+    $('diveInBtn').disabled = false;
+    show('creatorScreen');
+    if (!this.rafId) this.tick();
+  },
+  stop() {
+    if (this.rafId) { cancelAnimationFrame(this.rafId); this.rafId = 0; }
+    MermaidAnim.setBrushing(false);
+  },
+  tick() {
+    this.t += 1 / 60;
+    const c = this.prevCtx;
+    c.clearRect(0, 0, 320, 360);
+    // soft spotlight
+    const grad = c.createRadialGradient(160, 200, 20, 160, 200, 180);
+    grad.addColorStop(0, 'rgba(255,255,255,0.45)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    c.fillStyle = grad;
+    c.fillRect(0, 0, 320, 360);
+    // draw the mermaid centered. Use brushing pose if active, otherwise neutral.
+    const pose = this.brushing ? Sprites.images.p6 : Sprites.images.p1;
+    drawMermaid(c, 160, 200, this.t, { poseImage: pose, height: 240 });
+    this.rafId = requestAnimationFrame(() => this.tick());
+  }
+};
+
+$('diveInBtn').addEventListener('click', () => {
+  if ($('diveInBtn').disabled) return;
+  Audio_.pick();
+  Audio_.brush();
+  $('diveInBtn').disabled = true;
+  Creator.brushing = true;
+  // play brushing pose briefly, then transition into the ocean
+  setTimeout(() => {
+    Creator.brushing = false;
+    Creator.stop();
+    SaveSystem.save();
+    enterPlay(true);
+  }, 700);
+});
+
+// fill in startNewGame
+function startNewGame() {
+  if (!SaveSystem.canCreate()) {
+    showSplash('Delete a save first 🐚', 1600);
+    return;
+  }
+  // reserve a fresh slot id; first save() call will write into it.
+  SaveSystem.setActive(SaveSystem.newId());
+  // reset state
+  State.parade = [];
+  State.shells = [];
+  State.shellCount = 0;
+  State.collectedTypes = [];
+  State.friendEarned = false;
+  Creator.start();
+}
+
+function continueGame(id) {
+  const data = SaveSystem.load(id);
+  if (!data) { refreshMenu(); return; }
+  State.muted = !!data.muted;
+  State.shellCount = data.shellCount || 0;
+  State.collectedTypes = data.collectedTypes || [];
+  State.friendEarned = !!data.friendEarned;
+  // rebuild parade as fresh follow objects in world
+  State.parade = (data.parade || []).map((p) => ({
+    type: p.type, color: p.color,
+    x: 0, y: 0, facing: 1, t: 0, trickT: 0,
+  }));
+  // ensure a friendMermaid entry exists at index 0 if earned
+  if (State.friendEarned) {
+    const hasFriend = State.parade.some(p => p.type === 'friendMermaid');
+    if (!hasFriend) {
+      State.parade.unshift({ type: 'friendMermaid', x: 0, y: 0, facing: 1, t: 0, trickT: 0 });
+    } else {
+      // make sure it's at index 0
+      const idx = State.parade.findIndex(p => p.type === 'friendMermaid');
+      if (idx > 0) {
+        const [fm] = State.parade.splice(idx, 1);
+        State.parade.unshift(fm);
+      }
+    }
+  }
+  enterPlay(false);
+}
+
+// Helpers removed: hairById/topById/tailById and HAIR/TOP/TAIL_COLORS were
+// only used by the procedural creator, which is now sprite-based.
+
+// ============================================================
+// CHUNK 3: Ocean world, movement, shells, parade, animal picker
+// ============================================================
+
+// --- Tunables ---
+const PLAYER_SPEED       = 220;   // px/s (max glide speed)
+const PLAYER_ACCEL       = 6;     // smoothing
+const PLAYER_ARRIVE_DIST = 8;     // stop within this distance
+const SHELL_RADIUS       = 40;    // collision radius
+const PARADE_SPACING_PX  = 60;    // distance between parade members
+const TRAIL_SAMPLE_MS    = 16;    // how often to record trail samples
+const ANIMAL_SIZE        = 36;
+
+// --- World state additions ---
+State.playerTrail = [];  // [{x,y,t}] for parade following
+State.gameTime = 0;       // running seconds
+
+// ---------- Input ----------
+function setupInput() {
+  let pointerDown = false;
+  const onPoint = (ex, ey, isDown) => {
+    if (State.phase !== 'play') return;
+    // screen → world
+    const wx = ex - W / 2 + State.camera.x;
+    const wy = ey - H / 2 + State.camera.y;
+    // check parade animal hit (only on initial tap, not drag)
+    if (isDown) {
+      for (const p of State.parade) {
+        if (Math.hypot(p.x - wx, p.y - wy) < ANIMAL_SIZE) {
+          triggerTrick(p);
+          return;
+        }
+      }
+      spawnTapRipple(ex, ey);
+    }
+    // move mermaid (initial tap + every drag move)
+    State.player.tx = wx;
+    State.player.ty = wy;
+  };
+  cvs.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    pointerDown = true;
+    cvs.setPointerCapture && cvs.setPointerCapture(e.pointerId);
+    onPoint(e.clientX, e.clientY, true);
+  });
+  cvs.addEventListener('pointermove', (e) => {
+    if (!pointerDown) return;
+    e.preventDefault();
+    onPoint(e.clientX, e.clientY, false);
+  });
+  const endPointer = (e) => {
+    pointerDown = false;
+    if (cvs.releasePointerCapture && e.pointerId != null) {
+      try { cvs.releasePointerCapture(e.pointerId); } catch (_) {}
+    }
+  };
+  cvs.addEventListener('pointerup', endPointer);
+  cvs.addEventListener('pointercancel', endPointer);
+}
+
+// ---------- Ambient (bubbles + rays) ----------
+function initAmbient() {
+  State.bubbles = [];
+  for (let i = 0; i < 28; i++) {
+    State.bubbles.push({
+      x: (Math.random() - 0.5) * 1600,
+      y: (Math.random() - 0.5) * 1200,
+      r: 4 + Math.random() * 14,
+      v: 12 + Math.random() * 30,
+      wob: Math.random() * TAU,
+    });
+  }
+  State.rays = [];
+  for (let i = 0; i < 6; i++) {
+    State.rays.push({
+      x: (Math.random() - 0.5) * 1400,
+      w: 80 + Math.random() * 140,
+      a: 0.06 + Math.random() * 0.08,
+      drift: 0,
+      v: 4 + Math.random() * 6,
+    });
+  }
+  State.particles = [];
+}
+
+function spawnTapRipple(sx, sy) {
+  State.particles.push({ type: 'ripple', x: sx, y: sy, r: 8, life: 0, dur: 0.45, screen: true });
+}
+
+// ---------- Shells ----------
+function makeShell(x, y) {
+  const def = SHELL_DEFS[Math.floor(Math.random() * SHELL_DEFS.length)];
+  return {
+    x, y,
+    color: def.color, hex: def.hex,
+    bob: Math.random() * TAU,
+    sway: Math.random() * TAU,
+    scale: 1,
+    collected: false,
+  };
+}
+function spawnShells() {
+  State.shells = [];
+  // Initial sprinkle: 7 shells in a ring around the player
+  for (let i = 0; i < 7; i++) {
+    const angle = (i / 7) * TAU + (Math.random() - 0.5) * 0.6;
+    const dist = 360 + Math.random() * 320;
+    State.shells.push(makeShell(
+      State.player.x + Math.cos(angle) * dist,
+      State.player.y + Math.sin(angle) * dist,
+    ));
+  }
+}
+// Spawn N new shells at random positions 400–700px from the player.
+function spawnExtraShells(n) {
+  for (let i = 0; i < n; i++) {
+    if (State.shells.length >= MAX_SHELLS) return;
+    const angle = Math.random() * TAU;
+    const dist = 400 + Math.random() * 300;
+    State.shells.push(makeShell(
+      State.player.x + Math.cos(angle) * dist,
+      State.player.y + Math.sin(angle) * dist,
+    ));
+  }
+}
+
+// ---------- Shell counter UI ----------
+function buildShellCounter() {
+  const t = $('shellCounter');
+  t.innerHTML = '';
+  for (let i = 0; i < SHELLS_PER_REWARD; i++) {
+    const dot = document.createElement('div');
+    dot.className = 'shell-dot' + (i < State.shellCount ? ' filled' : '');
+    t.appendChild(dot);
+  }
+}
+function updateShellCounter() {
+  const dots = $('shellCounter').querySelectorAll('.shell-dot');
+  dots.forEach((d, i) => {
+    d.classList.toggle('filled', i < State.shellCount);
+  });
+}
+
+// ---------- Mute / Home buttons ----------
+function setupTopButtons() {
+  const mb = $('muteBtn');
+  mb.textContent = State.muted ? '🔇' : '🔊';
+  mb.onclick = () => {
+    State.muted = !State.muted;
+    mb.textContent = State.muted ? '🔇' : '🔊';
+    if (State.muted) Audio_.stopAmbient();
+    else { Audio_.ensure(); Audio_.ambient(); }
+    SaveSystem.save();
+  };
+  $('homeBtn').onclick = () => {
+    showConfirm('Go to home?', 'Your adventure is saved.', () => {
+      Audio_.stopAmbient();
+      stopLoop();
+      SaveSystem.save();
+      show('menuScreen');
+      refreshMenu();
+    });
+  };
+}
+
+// ---------- Game loop ----------
+let _lastFrameT = 0;
+let _rafId = 0;
+function startLoop() {
+  _lastFrameT = performance.now();
+  if (_rafId) cancelAnimationFrame(_rafId);
+  _rafId = requestAnimationFrame(loop);
+}
+function stopLoop() {
+  if (_rafId) { cancelAnimationFrame(_rafId); _rafId = 0; }
+}
+function loop(now) {
+  const dt = Math.min(0.05, (now - _lastFrameT) / 1000);
+  _lastFrameT = now;
+  if (State.phase === 'play' || State.phase === 'reward') {
+    update(dt);
+    render();
+  }
+  _rafId = requestAnimationFrame(loop);
+}
+
+// ---------- Update ----------
+function update(dt) {
+  State.gameTime += dt;
+  const p = State.player;
+
+  // move toward target (eased)
+  if (State.phase === 'play') {
+    const dx = p.tx - p.x, dy = p.ty - p.y;
+    const d = Math.hypot(dx, dy);
+    if (d > PLAYER_ARRIVE_DIST) {
+      const nx = dx / d, ny = dy / d;
+      const targetVX = nx * PLAYER_SPEED;
+      const targetVY = ny * PLAYER_SPEED;
+      p.vx += (targetVX - p.vx) * Math.min(1, PLAYER_ACCEL * dt);
+      p.vy += (targetVY - p.vy) * Math.min(1, PLAYER_ACCEL * dt);
+    } else {
+      p.vx *= Math.max(0, 1 - 8 * dt);
+      p.vy *= Math.max(0, 1 - 8 * dt);
+    }
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+  } else {
+    // freeze movement during reward
+    p.vx = 0; p.vy = 0;
+  }
+
+  // record trail for parade
+  if (!p._trailT) p._trailT = 0;
+  p._trailT += dt * 1000;
+  if (p._trailT >= TRAIL_SAMPLE_MS) {
+    p._trailT = 0;
+    State.playerTrail.unshift({ x: p.x, y: p.y });
+    if (State.playerTrail.length > 600) State.playerTrail.length = 600;
+  }
+
+  // mermaid pose
+  MermaidAnim.update(dt * 1000, p.vx, p.vy);
+
+  // camera follows
+  State.camera.x += (p.x - State.camera.x) * Math.min(1, 5 * dt);
+  State.camera.y += (p.y - State.camera.y) * Math.min(1, 5 * dt);
+
+  // ambient bubbles
+  for (const b of State.bubbles) {
+    b.y -= b.v * dt;
+    b.wob += dt * 2;
+    if (b.y < State.player.y - 700) {
+      b.y = State.player.y + 700;
+      b.x = State.player.x + (Math.random() - 0.5) * 1600;
+    }
+  }
+  for (const r of State.rays) {
+    r.drift += r.v * dt;
+  }
+
+  // shell collisions + bob
+  for (const s of State.shells) {
+    if (s.collected) continue;
+    s.bob += dt * 2;
+    s.sway += dt * 1.2;
+    if (State.phase === 'play') {
+      const dd = Math.hypot(s.x - p.x, s.y - p.y);
+      if (dd < SHELL_RADIUS) {
+        collectShell(s);
+      }
+    }
+  }
+
+  // parade follow
+  updateParade(dt);
+
+  // particles
+  updateParticles(dt);
+}
+
+function updateParade(dt) {
+  for (let i = 0; i < State.parade.length; i++) {
+    const a = State.parade[i];
+    a.trickT = Math.max(0, (a.trickT || 0) - dt);
+    a.t = (a.t || 0) + dt;
+    // sample trail position: each member further back
+    const idx = Math.min(State.playerTrail.length - 1, Math.round((i + 1) * (PARADE_SPACING_PX / 2)));
+    const tgt = State.playerTrail[idx] || { x: State.player.x, y: State.player.y };
+    const dx = tgt.x - a.x, dy = tgt.y - a.y;
+    a.x += dx * Math.min(1, 8 * dt);
+    a.y += dy * Math.min(1, 8 * dt);
+    // facing
+    if (Math.abs(dx) > 0.5) a.facing = dx > 0 ? 1 : -1;
+  }
+}
+
+function triggerTrick(animal) {
+  animal.trickT = 1.0; // 1s trick
+  animal.trickStartT = animal.t;
+  Audio_.trick(animal.type);
+  MermaidAnim.triggerWave();
+  // ink puff for octopus
+  if (animal.type === 'octopus') {
+    State.particles.push({ type: 'ink', x: animal.x, y: animal.y, r: 20, life: 0, dur: 0.9 });
+  }
+  if (animal.type === 'seahorse') {
+    for (let i = 0; i < 5; i++) {
+      State.particles.push({
+        type: 'bubble', x: animal.x + (Math.random() - 0.5) * 10,
+        y: animal.y - 10, r: 3 + Math.random() * 4,
+        vy: -40 - Math.random() * 30, life: 0, dur: 1.4,
+      });
+    }
+  }
+}
+
+function updateParticles(dt) {
+  const keep = [];
+  for (const p of State.particles) {
+    p.life += dt;
+    if (p.life >= p.dur) continue;
+    if (p.type === 'bubble') p.y += p.vy * dt;
+    if (p.type === 'pop') {
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      p.vy += 60 * dt; // gentle gravity
+    }
+    if (p.type === 'sparkle') {
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      p.vx *= 0.96; p.vy *= 0.96;
+    }
+    keep.push(p);
+  }
+  State.particles = keep;
+}
+
+// ---------- Shell collection ----------
+function collectShell(s) {
+  s.collected = true;
+  Audio_.shellPop();
+  // remove from shells array
+  State.shells = State.shells.filter(x => x !== s);
+  // pop particles
+  for (let i = 0; i < 14; i++) {
+    const a = Math.random() * TAU;
+    const sp = 80 + Math.random() * 140;
+    State.particles.push({
+      type: 'pop', x: s.x, y: s.y,
+      vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+      color: s.hex, life: 0, dur: 0.7,
+      r: 3 + Math.random() * 3,
+    });
+  }
+  // sparkles
+  for (let i = 0; i < 8; i++) {
+    State.particles.push({
+      type: 'sparkle', x: s.x, y: s.y,
+      vx: (Math.random()-0.5) * 60, vy: (Math.random()-0.5) * 60,
+      color: '#fff8c0', life: 0, dur: 1.2,
+    });
+  }
+  // bump shell counter
+  State.shellCount++;
+  Audio_.trickerLight(State.shellCount - 1);
+  updateShellCounter();
+  // keep shells plentiful
+  spawnExtraShells(2);
+
+  if (State.shellCount >= SHELLS_PER_REWARD) {
+    State.shellCount = 0;
+    updateShellCounter();
+    // Branching:
+    //  - Still discovering animals: show animal picker (uncollected only).
+    //  - All 7 unique animals collected AND no mermaid yet: show mermaid picker.
+    //  - Otherwise (mermaid already earned): show animal picker with all 7 types
+    //    so the user can keep picking favourites — no automatic assignment.
+    if (!State.friendEarned && State.collectedTypes.length < ANIMAL_TYPES.length) {
+      showAnimalPicker();
+    } else if (!State.friendEarned && State.collectedTypes.length === ANIMAL_TYPES.length) {
+      showMermaidPicker();
+    } else {
+      showAnimalPicker();
+    }
+  } else {
+    SaveSystem.save();
+  }
+}
+
+// Insert a new animal into the parade. If the friendMermaid is present at
+// index 0, push behind it; otherwise push to the end.
+function addAnimalToParade(type) {
+  const entry = {
+    type, color: ANIMAL_COLORS[Math.floor(Math.random() * ANIMAL_COLORS.length)],
+    x: State.player.x, y: State.player.y,
+    facing: 1, t: 0, trickT: 0,
+  };
+  if (State.parade.length > 0 && State.parade[0].type === 'friendMermaid') {
+    State.parade.splice(1, 0, entry);
+  } else {
+    State.parade.push(entry);
+  }
+}
+
+// ---------- Animal picker (after every 5 shells) ----------
+// Before the mermaid is earned, only show animals not yet collected.
+// After the mermaid is earned, show all 7 so the player can keep picking favourites.
+function showAnimalPicker() {
+  State.phase = 'reward';
+  $('pickerTitle').textContent = 'Pick a friend! 🐾';
+  const wrap = $('animalPickerCards');
+  wrap.innerHTML = '';
+  const available = State.friendEarned
+    ? ANIMAL_TYPES.slice()
+    : ANIMAL_TYPES.filter(t => !State.collectedTypes.includes(t));
+  available.forEach(type => {
+    const card = document.createElement('div');
+    card.className = 'animal-pick-card';
+    const img = document.createElement('img');
+    img.src = `animal_${type}_idle.png`;
+    img.alt = ANIMAL_NAMES[type];
+    const label = document.createElement('div');
+    label.className = 'label';
+    label.textContent = ANIMAL_NAMES[type];
+    card.appendChild(img);
+    card.appendChild(label);
+    card.onclick = () => pickAnimal(type);
+    wrap.appendChild(card);
+  });
+  show('animalPickerScreen');
+}
+
+function pickAnimal(type) {
+  Audio_.pick();
+  if (!State.collectedTypes.includes(type)) State.collectedTypes.push(type);
+  addAnimalToParade(type);
+  MermaidAnim.triggerCelebrate(1500);
+  showSplash(`🐚 ${ANIMAL_NAMES[type]} joined!`, 1400);
+  SaveSystem.save();
+
+  // If this completes the full set of 7 animals AND the friend mermaid hasn't
+  // been earned yet, chain straight into the mermaid picker so the user gets
+  // the option right away instead of grinding 5 more shells.
+  if (!State.friendEarned && State.collectedTypes.length === ANIMAL_TYPES.length) {
+    show(null); // briefly back to play so the splash + celebrate is visible
+    State.phase = 'reward'; // keep movement frozen
+    setTimeout(() => showMermaidPicker(), 1500);
+    return;
+  }
+
+  State.phase = 'play';
+  show(null);
+}
+
+// ---------- Mermaid picker (shown once, after all 7 animals collected) ----------
+function showMermaidPicker() {
+  State.phase = 'reward';
+  $('pickerTitle').textContent = 'A mermaid friend! 🧜‍♀️';
+  const wrap = $('animalPickerCards');
+  wrap.innerHTML = '';
+  const card = document.createElement('div');
+  card.className = 'animal-pick-card';
+  const img = document.createElement('img');
+  img.src = 'pose_7_idle_variant.png';
+  img.alt = 'Mermaid Friend';
+  img.style.background = '#ffd9ec';
+  const label = document.createElement('div');
+  label.className = 'label';
+  label.textContent = 'Mermaid Friend';
+  card.appendChild(img);
+  card.appendChild(label);
+  card.onclick = () => pickMermaid();
+  wrap.appendChild(card);
+  show('animalPickerScreen');
+}
+
+function pickMermaid() {
+  Audio_.pick();
+  Audio_.chest();
+  State.friendEarned = true;
+  // friend mermaid joins at front of parade
+  State.parade.unshift({
+    type: 'friendMermaid',
+    x: State.player.x, y: State.player.y,
+    facing: 1, t: 0, trickT: 0,
+  });
+  // little rainbow burst at the player's position to mark the moment
+  const colors = ['#ff8fcf','#ffd16e','#7fe0bc','#7fc4f5','#caa8f5','#ff9d8a','#ffe07a'];
+  for (let i = 0; i < 36; i++) {
+    const a = Math.random() * TAU;
+    const sp = 100 + Math.random() * 200;
+    State.particles.push({
+      type: 'pop', x: State.player.x, y: State.player.y,
+      vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 60,
+      color: colors[i % colors.length],
+      life: 0, dur: 1.4, r: 4 + Math.random() * 4,
+    });
+  }
+  MermaidAnim.triggerCelebrate(1800);
+  showSplash('Best friend! 🧜‍♀️', 1400);
+  State.phase = 'play';
+  show(null);
+  SaveSystem.save();
+}
+
+// ---------- Render ----------
+function render() {
+  // background — soft tiling gradient
+  drawBackground();
+  // world-space transforms
+  ctx.save();
+  ctx.translate(W / 2 - State.camera.x, H / 2 - State.camera.y);
+
+  // light rays (back layer)
+  drawRays();
+  // background bubbles (the ones behind player)
+  drawBubbles(true);
+  // shells
+  drawShells();
+  // parade animals (friendMermaid entry, if any, renders first/closest)
+  drawParade();
+  // PLAYER
+  drawPlayer();
+  // foreground bubbles
+  drawBubbles(false);
+  // particles
+  drawParticles();
+
+  ctx.restore();
+  // screen-space particles (tap ripples)
+  drawScreenParticles();
+  // direction arrow toward nearest off-screen shell (toddler hint)
+  drawShellArrow();
+}
+
+// Direction hint for the nearest off-screen uncollected shell.
+// Big chunky arrow in the shell's color, pulsing, on the screen edge.
+function drawShellArrow() {
+  if (State.phase !== 'play') return;
+  if (!State.shells || State.shells.length === 0) return;
+
+  const camX = State.camera.x, camY = State.camera.y;
+  const px = State.player.x, py = State.player.y;
+  const margin = 80;
+
+  // find nearest off-screen uncollected shell
+  let nearest = null, nearestD = Infinity;
+  for (const s of State.shells) {
+    if (s.collected) continue;
+    const sx = s.x - camX + W / 2;
+    const sy = s.y - camY + H / 2;
+    const onScreen = sx > margin && sx < W - margin && sy > margin && sy < H - margin;
+    if (onScreen) continue;
+    const d = Math.hypot(s.x - px, s.y - py);
+    if (d < nearestD) { nearestD = d; nearest = s; }
+  }
+  if (!nearest) return;
+
+  // angle from screen center to shell
+  const sx = nearest.x - camX + W / 2;
+  const sy = nearest.y - camY + H / 2;
+  const cx = W / 2, cy = H / 2;
+  const ang = Math.atan2(sy - cy, sx - cx);
+
+  // clamp arrow position to inset screen edge
+  const padX = 56, padY = 110; // extra top padding to avoid the shell counter
+  const halfW = W / 2 - padX, halfH = H / 2 - padY;
+  const cosA = Math.cos(ang), sinA = Math.sin(ang);
+  const tX = halfW / Math.max(0.001, Math.abs(cosA));
+  const tY = halfH / Math.max(0.001, Math.abs(sinA));
+  const t = Math.min(tX, tY);
+  const ax = cx + cosA * t;
+  const ay = cy + sinA * t;
+
+  // pulse
+  const pulse = 1 + Math.sin(State.gameTime * 5) * 0.1;
+
+  ctx.save();
+  ctx.translate(ax, ay);
+  ctx.rotate(ang);
+  ctx.scale(pulse, pulse);
+
+  // soft white rounded backplate
+  ctx.fillStyle = 'rgba(255,255,255,0.88)';
+  ctx.strokeStyle = nearest.hex;
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(-32, -28, 68, 56, 22);
+  else ctx.rect(-32, -28, 68, 56);
+  ctx.fill();
+  ctx.stroke();
+
+  // chunky chevron pointing in +x (rotation already aligns to shell)
+  ctx.fillStyle = nearest.hex;
+  ctx.strokeStyle = '#fff';
+  ctx.lineWidth = 2.5;
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-14, -16);
+  ctx.lineTo(20, 0);
+  ctx.lineTo(-14, 16);
+  ctx.lineTo(-4, 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+function drawBackground() {
+  // base gradient (pastel ocean)
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#c4ecf4');
+  g.addColorStop(0.5, '#a9d8e8');
+  g.addColorStop(1, '#8fc4dc');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+  // tile some subtle wave bands using camera as offset for parallax
+  ctx.fillStyle = 'rgba(255,255,255,0.06)';
+  const off = (State.camera.y * 0.2) % 80;
+  for (let y = -off; y < H + 80; y += 80) {
+    ctx.fillRect(0, y, W, 24);
+  }
+  // soft coral silhouettes at bottom (parallax)
+  const cx = -State.camera.x * 0.15;
+  const cy = H - 80 - State.camera.y * 0.05;
+  ctx.fillStyle = 'rgba(200,160,180,0.18)';
+  for (let i = -2; i <= 4; i++) {
+    const bx = cx + i * 220 + 100;
+    ctx.beginPath();
+    ctx.moveTo(bx, cy + 60);
+    ctx.quadraticCurveTo(bx - 30, cy - 30, bx, cy - 50);
+    ctx.quadraticCurveTo(bx + 30, cy - 30, bx, cy + 60);
+    ctx.fill();
+  }
+}
+
+function drawRays() {
+  for (const r of State.rays) {
+    ctx.save();
+    ctx.globalAlpha = r.a;
+    ctx.fillStyle = '#ffffff';
+    const baseX = r.x + Math.sin(r.drift * 0.2) * 30;
+    ctx.beginPath();
+    ctx.moveTo(baseX - r.w / 2, -800);
+    ctx.lineTo(baseX + r.w / 2, -800);
+    ctx.lineTo(baseX + r.w / 2 + 80, 800);
+    ctx.lineTo(baseX - r.w / 2 - 80, 800);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+function drawBubbles(behind) {
+  for (let i = 0; i < State.bubbles.length; i++) {
+    const b = State.bubbles[i];
+    if (behind ? (i % 2 !== 0) : (i % 2 === 0)) continue;
+    ctx.save();
+    ctx.globalAlpha = 0.45;
+    ctx.fillStyle = '#ffffff';
+    const x = b.x + Math.sin(b.wob) * 8;
+    ctx.beginPath();
+    ctx.arc(x, b.y, b.r, 0, TAU);
+    ctx.fill();
+    ctx.globalAlpha = 0.85;
+    ctx.beginPath();
+    ctx.arc(x - b.r * 0.35, b.y - b.r * 0.35, b.r * 0.25, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+function drawShells() {
+  for (const s of State.shells) {
+    const yOff = Math.sin(s.bob) * 5;
+    const tilt = Math.sin(s.sway) * 0.15;
+    ctx.save();
+    ctx.translate(s.x, s.y + yOff);
+    ctx.rotate(tilt);
+    // shell shape: scallop fan
+    ctx.fillStyle = s.hex;
+    ctx.strokeStyle = '#5a4a55';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(0, 16);
+    ctx.bezierCurveTo(-28, 14, -28, -18, 0, -18);
+    ctx.bezierCurveTo(28, -18, 28, 14, 0, 16);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // ribs
+    ctx.strokeStyle = 'rgba(255,255,255,0.7)';
+    ctx.lineWidth = 1.4;
+    for (let i = -2; i <= 2; i++) {
+      ctx.beginPath();
+      ctx.moveTo(0, 12);
+      ctx.quadraticCurveTo(i * 7, -6, i * 11, -16);
+      ctx.stroke();
+    }
+    // hinge dot
+    ctx.fillStyle = '#5a4a55';
+    ctx.beginPath(); ctx.arc(0, 16, 2, 0, TAU); ctx.fill();
+    ctx.restore();
+  }
+}
+
+function drawParade() {
+  for (const a of State.parade) {
+    drawAnimal(a);
+  }
+}
+
+function drawPlayer() {
+  const xf = MermaidAnim.getTransform();
+  drawMermaid(ctx, State.player.x, State.player.y, State.gameTime, {
+    height: 160, scale: xf.scale, rotation: xf.rotation,
+  });
+}
+
+const ANIMAL_DISPLAY_H = 80;
+const FRIEND_MERMAID_H = 130;
+function drawAnimal(a) {
+  if (a.type === 'friendMermaid') {
+    // Pick a pose based on facing/motion (parade members track player trail).
+    // facing > 0 → swim right; facing < 0 → swim left.
+    const pose = a.facing < 0
+      ? (Sprites.images.p2 || Sprites.images.p1)
+      : (Sprites.images.p3 || Sprites.images.p1);
+    drawMermaid(ctx, a.x, a.y, State.gameTime + (a.t || 0), {
+      poseImage: pose, height: FRIEND_MERMAID_H,
+    });
+    return;
+  }
+  const inTrick = a.trickT > 0;
+  const key = a.type + (inTrick ? '_trick' : '_idle');
+  const img = Sprites.images[key] || Sprites.images[a.type + '_idle'];
+  if (!img || !img.width) return;
+  const h = ANIMAL_DISPLAY_H;
+  const w = img.width * (h / img.height);
+  ctx.save();
+  ctx.translate(a.x, a.y);
+  // bob
+  ctx.translate(0, Math.sin(a.t * 3) * 3);
+  if (a.facing < 0) ctx.scale(-1, 1);
+  ctx.drawImage(img, -w / 2, -h / 2, w, h);
+  ctx.restore();
+}
+
+function drawParticles() {
+  for (const p of State.particles) {
+    if (p.screen) continue;
+    const tProg = p.life / p.dur;
+    const alpha = 1 - tProg;
+    if (p.type === 'pop') {
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(p.x, p.y, (p.r || 4) * (1 - tProg * 0.4), 0, TAU); ctx.fill();
+    } else if (p.type === 'sparkle') {
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = p.color || '#fff8c0';
+      drawStar(ctx, p.x, p.y, 1.5, 3 + (1 - tProg) * 2, 5);
+    } else if (p.type === 'bubble') {
+      ctx.globalAlpha = alpha * 0.7;
+      ctx.fillStyle = '#fff';
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, TAU); ctx.fill();
+    } else if (p.type === 'ink') {
+      ctx.globalAlpha = alpha * 0.5;
+      ctx.fillStyle = '#3a2a48';
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r + tProg * 30, 0, TAU); ctx.fill();
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+function drawScreenParticles() {
+  for (const p of State.particles) {
+    if (!p.screen) continue;
+    if (p.type === 'ripple') {
+      const tProg = p.life / p.dur;
+      ctx.globalAlpha = 1 - tProg;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r + tProg * 30, 0, TAU); ctx.stroke();
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+
+// ---------- Enter Play (fills the earlier stub) ----------
+function enterPlay(isNew) {
+  Audio_.ensure();
+  if (!State.muted) Audio_.ambient();
+  State.phase = 'play';
+  // reset player position
+  State.player.x = 0; State.player.y = 0;
+  State.player.tx = 0; State.player.ty = 0;
+  State.player.vx = 0; State.player.vy = 0;
+  State.player._trailT = 0;
+  State.camera.x = 0; State.camera.y = 0;
+  State.playerTrail = [];
+  // ambient
+  initAmbient();
+  // shells
+  if (isNew || !State.shells || State.shells.length === 0) {
+    spawnShells();
+  }
+  // parade positions reset to near player
+  State.parade.forEach((p, i) => {
+    p.x = State.player.x - 40 - i * PARADE_SPACING_PX;
+    p.y = State.player.y + 10;
+    p.trickT = 0; p.t = 0; p.facing = 1;
+  });
+  // UI
+  buildShellCounter();
+  setupTopButtons();
+  setupInput.setup || (setupInput.setup = (setupInput(), true));
+  show(null);
+  startLoop();
+}
+
+</script>
+</body>
+</html>
